@@ -17,7 +17,11 @@ if "\n" in TEXT:
     raise ValueError("The entry text must be a single line.")
 
 def _resolve_output_dir():
-    """Two-level fallback: honour MAKEFUN_OUTPUT_DIR, else /output, else ./out, else a fresh temp dir."""
+    """Two-level fallback: honour MAKEFUN_OUTPUT_DIR, else /output, else ./out, else a fresh temp dir.
+
+    A candidate directory counts only if it exists (or can be created) and is
+    writable, checked with os.access so no probe file is ever left behind.
+    """
     env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if env_dir:
         out = Path(env_dir)
@@ -26,12 +30,10 @@ def _resolve_output_dir():
     for candidate in (Path("/output"), Path("./out")):
         try:
             candidate.mkdir(parents=True, exist_ok=True)
-            probe = candidate / ".write-probe"
-            probe.write_bytes(b"")
-            probe.unlink()
-            return candidate
         except OSError:
             continue
+        if os.access(candidate, os.W_OK):
+            return candidate
     return Path(tempfile.mkdtemp(prefix="agentquest-grow-"))
 
 output_dir = _resolve_output_dir()
